@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { requireAdmin } from "@/lib/admin-auth";
 import { defaultCoverFor } from "@/lib/cover-images";
 import { createServerSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { Article } from "@/lib/articles";
@@ -60,6 +61,7 @@ function refreshPublicPages(slug?: string) {
 }
 
 export async function listAdminArticles(): Promise<ActionResult<Article[]>> {
+  await requireAdmin();
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
 
   const supabase = createServerSupabaseClient();
@@ -73,6 +75,7 @@ export async function listAdminArticles(): Promise<ActionResult<Article[]>> {
 }
 
 export async function createArticle(formData: FormData): Promise<ActionResult<Article>> {
+  await requireAdmin();
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
 
   const fields = readFields(formData);
@@ -105,6 +108,7 @@ export async function createArticle(formData: FormData): Promise<ActionResult<Ar
 }
 
 export async function updateArticle(id: number, formData: FormData): Promise<ActionResult<Article>> {
+  await requireAdmin();
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
 
   const fields = readFields(formData);
@@ -136,6 +140,7 @@ export async function updateArticle(id: number, formData: FormData): Promise<Act
 }
 
 export async function deleteArticle(id: number): Promise<ActionResult<true>> {
+  await requireAdmin();
   if (!isSupabaseConfigured()) return { error: NOT_CONFIGURED };
 
   const supabase = createServerSupabaseClient();

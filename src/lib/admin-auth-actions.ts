@@ -26,14 +26,16 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { error: "Wrong username or password", username };
   }
 
-  const token = createSessionToken();
+  const remember = formData.get("remember") === "on";
+  const token = createSessionToken(remember);
   const store = await cookies();
   store.set(ADMIN_COOKIE, token.value, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/",
-    maxAge: token.maxAge,
+    // Without "Remember me" this is a browser-session cookie.
+    ...(remember ? { maxAge: token.maxAge } : {}),
   });
   return {};
 }

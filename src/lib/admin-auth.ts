@@ -7,12 +7,14 @@ import { cookies } from "next/headers";
  *   ADMIN_USERNAME / ADMIN_PASSWORD  the one admin login
  *   ADMIN_SESSION_SECRET             optional; signs the session cookie (falls back to the password)
  *
- * The session is an HMAC-signed expiry timestamp in an httpOnly cookie, so
+ * The session is an HMAC-signed expiry timestamp in an httpOnly cookie
+ * (30 days with "Remember me", otherwise 12 hours / until the browser closes), so
  * changing the password (or the secret) signs everyone out.
  */
 
 export const ADMIN_COOKIE = "admin_session";
-const SESSION_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const REMEMBER_SECONDS = 60 * 60 * 24 * 30; // "Remember me": 30 days
+const SESSION_SECONDS = 60 * 60 * 12; // otherwise: 12 hours, and the cookie ends when the browser closes
 
 function secret(): string | null {
   return process.env["ADMIN_SESSION_SECRET"] || process.env["ADMIN_PASSWORD"] || null;
@@ -43,11 +45,12 @@ export function checkCredentials(username: string, password: string): boolean {
   return userOk && passOk;
 }
 
-export function createSessionToken(): { value: string; maxAge: number } {
+export function createSessionToken(remember: boolean): { value: string; maxAge: number } {
   const key = secret();
   if (!key) throw new Error("Admin auth is not configured");
-  const expires = String(Math.floor(Date.now() / 1000) + SESSION_SECONDS);
-  return { value: `${expires}.${sign(expires, key)}`, maxAge: SESSION_SECONDS };
+  const maxAge = remember ? REMEMBER_SECONDS : SESSION_SECONDS;
+  const expires = String(Math.floor(Date.now() / 1000) + maxAge);
+  return { value: `${expires}.${sign(expires, key)}`, maxAge };
 }
 
 export function verifySessionToken(token: string | undefined): boolean {

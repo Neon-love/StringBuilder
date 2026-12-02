@@ -46,6 +46,10 @@ export function LoginForm() {
             className="h-11"
           />
         </div>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" name="remember" className="h-4 w-4 accent-emerald" />
+          Remember me for 30 days
+        </label>
         {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
         <Button type="submit" variant="hero" className="w-full" disabled={pending}>
           {pending ? "Signing in…" : "Sign in"}

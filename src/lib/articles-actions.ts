@@ -81,8 +81,21 @@ export async function createArticle(formData: FormData): Promise<ActionResult<Ar
   const fields = readFields(formData);
   if (!fields.title) return { error: "Title is required" };
 
-  const slug = await uniqueSlug(slugify(fields.title));
   const supabase = createServerSupabaseClient();
+
+  // Server-side guard against double submits: if the same title was created in
+  // the last 30 seconds, return that article instead of making a "-2" copy.
+  const since = new Date(Date.now() - 30_000).toISOString();
+  const { data: recent } = await supabase
+    .from("articles")
+    .select("*")
+    .eq("title", fields.title)
+    .gte("created_at", since)
+    .limit(1)
+    .maybeSingle();
+  if (recent) return { data: recent as Article };
+
+  const slug = await uniqueSlug(slugify(fields.title));
 
   const { data, error } = await supabase
     .from("articles")

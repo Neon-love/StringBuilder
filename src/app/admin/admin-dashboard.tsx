@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,11 @@ export default function AdminDashboard() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
+  // Refs update synchronously, so a fast double click can't start a second
+  // request before React re-renders the disabled button.
+  const savingRef = useRef(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const deletingRef = useRef(false);
   const [justSavedId, setJustSavedId] = useState<number | null>(null);
 
   const loadArticles = useCallback(async () => {
@@ -137,6 +142,7 @@ export default function AdminDashboard() {
   };
 
   const save = async (status: "Published" | "Draft") => {
+    if (savingRef.current) return;
     if (!draft.title.trim()) {
       toast.error("Give the article a title first");
       return;
@@ -150,10 +156,18 @@ export default function AdminDashboard() {
     formData.append("image", draft.image);
     formData.append("status", status);
 
+    savingRef.current = true;
     setSaving(true);
-    const result =
-      editingId === null ? await createArticle(formData) : await updateArticle(editingId, formData);
-    setSaving(false);
+    let result: Awaited<ReturnType<typeof createArticle>>;
+    try {
+      result =
+        editingId === null ? await createArticle(formData) : await updateArticle(editingId, formData);
+    } catch {
+      result = { error: "Could not reach the server. Check your connection and try again." };
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
 
     if (result.error || !result.data) {
       toast.error(result.error ?? "Could not save the article");
@@ -190,9 +204,17 @@ export default function AdminDashboard() {
   };
 
   const remove = async (article: Article) => {
+    if (deletingRef.current) return;
     if (!window.confirm(`Delete "${article.title}"? This cannot be undone.`)) return;
 
-    const result = await deleteArticle(article.id);
+    deletingRef.current = true;
+    setDeletingId(article.id);
+    const result = await deleteArticle(article.id)
+      .catch(() => ({ error: "Could not reach the server. Try again." }))
+      .finally(() => {
+        deletingRef.current = false;
+        setDeletingId(null);
+      });
     if (result.error) {
       toast.error(result.error);
       return;
@@ -337,10 +359,22 @@ export default function AdminDashboard() {
                           </p>
                         </div>
                         <div className="flex shrink-0 gap-1">
-                          <Button variant="ghost" size="icon" aria-label={`Edit ${a.title}`} onClick={() => startEdit(a)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Edit ${a.title}`}
+                            disabled={saving}
+                            onClick={() => startEdit(a)}
+                          >
                             <Pencil />
                           </Button>
-                          <Button variant="ghost" size="icon" aria-label={`Delete ${a.title}`} onClick={() => remove(a)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete ${a.title}`}
+                            disabled={deletingId !== null || saving}
+                            onClick={() => remove(a)}
+                          >
                             <Trash2 />
                           </Button>
                         </div>

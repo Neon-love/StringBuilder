@@ -85,6 +85,7 @@ export default function AdminDashboard() {
   const savingRef = useRef(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const deletingRef = useRef(false);
+  const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [justSavedId, setJustSavedId] = useState<number | null>(null);
 
   const loadArticles = useCallback(async () => {
@@ -514,15 +515,25 @@ export default function AdminDashboard() {
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={confirmingId !== null}
                               onClick={async () => {
-                                await updateBookingStatus(b.id, "Confirmed");
+                                if (confirmingId !== null) return;
+                                setConfirmingId(b.id);
+                                const result = await updateBookingStatus(b.id, "Confirmed").catch(() => ({
+                                  error: "Could not reach the server. Try again.",
+                                }));
+                                setConfirmingId(null);
+                                if (result.error) {
+                                  toast.error(result.error);
+                                  return;
+                                }
                                 setBookings((prev) =>
                                   prev.map((x) => (x.id === b.id ? { ...x, status: "Confirmed" } : x))
                                 );
                                 toast.success(`Confirmed ${b.name}`);
                               }}
                             >
-                              Confirm
+                              {confirmingId === b.id ? "Confirming…" : "Confirm"}
                             </Button>
                           )}
                         </div>

@@ -80,6 +80,7 @@ export default function AdminDashboard() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
+  const [justSavedId, setJustSavedId] = useState<number | null>(null);
 
   const loadArticles = useCallback(async () => {
     setLoadingArticles(true);
@@ -161,13 +162,30 @@ export default function AdminDashboard() {
 
     const saved = result.data;
     setArticles((prev) => [saved, ...prev.filter((a) => a.id !== saved.id)]);
+    const live = status === "Published";
     toast.success(
       editingId === null
-        ? status === "Published"
+        ? live
           ? "Article published"
           : "Draft saved"
-        : "Changes saved"
+        : live
+          ? "Changes saved and live"
+          : "Changes saved as draft",
+      {
+        description: live ? `"${saved.title}" is now on the site.` : `"${saved.title}" is not public.`,
+        duration: 6000,
+        ...(live
+          ? {
+              action: {
+                label: "View article",
+                onClick: () => window.open(`/articles/${saved.slug}`, "_blank"),
+              },
+            }
+          : {}),
+      }
     );
+    setJustSavedId(saved.id);
+    setTimeout(() => setJustSavedId((id) => (id === saved.id ? null : id)), 4000);
     startNew();
   };
 
@@ -293,7 +311,7 @@ export default function AdminDashboard() {
                       <li
                         key={a.id}
                         className={`grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-4 px-6 py-4 ${
-                          editingId === a.id ? "bg-accent/40" : ""
+                          editingId === a.id || justSavedId === a.id ? "bg-accent/40" : ""
                         }`}
                       >
                         <img
@@ -422,10 +440,10 @@ export default function AdminDashboard() {
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" className="flex-1" disabled={saving} onClick={() => save("Draft")}>
-                      <Save /> {editingId === null ? "Save draft" : "Save as draft"}
+                      <Save /> {saving ? "Saving…" : editingId === null ? "Save draft" : "Save as draft"}
                     </Button>
                     <Button variant="hero" className="flex-1" disabled={saving} onClick={() => save("Published")}>
-                      {editingId === null ? "Publish" : "Save & publish"}
+                      {saving ? "Saving…" : editingId === null ? "Publish" : "Save & publish"}
                     </Button>
                   </div>
                 </div>
